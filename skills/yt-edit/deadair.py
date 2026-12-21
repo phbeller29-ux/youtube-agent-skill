@@ -26,16 +26,26 @@ def load(path):
     raw = open(path, encoding="utf-8", errors="replace").read()
     if path.endswith(".json"):
         d = json.loads(raw)
-        segs = d.get("segments", d if isinstance(d, list) else [])
+        segs = d if isinstance(d, list) else d.get("segments", [])
         return [(float(s["start"]), float(s["end"]), (s.get("text") or "").strip()) for s in segs]
     cues, cur = [], None
     for line in raw.splitlines():
+        line = re.sub(r"<[^>]*>", "", line)  # VTT inline tags (<c>, <00:00:01.000>) from YouTube auto-captions
+        if not line.strip():
+            cur = None  # a blank line ends the cue, so a VTT cue id or NOTE after it is not caption text
+            continue
         m = re.match(r"\s*(\d[\d:.,]+)\s*-->\s*(\d[\d:.,]+)", line)
         if m:
             cur = [parse_ts(m.group(1)), parse_ts(m.group(2)), []]
             cues.append(cur)
-        elif cur is not None and line.strip() and not line.strip().isdigit():
+        elif cur is not None and not line.strip().isdigit():
             cur[2].append(line.strip())
+    if path.lower().endswith(".vtt"):
+        # YouTube auto-captions roll: each cue repeats the previous cue's last line before adding a new one.
+        prev = []
+        for c in cues:
+            lines, c[2] = c[2], [l for l in c[2] if l not in prev[-1:]]
+            prev = lines
     return [(a, b, " ".join(t)) for a, b, t in cues if t]
 
 def norm(t): return re.sub(r"[^a-z ]", "", t.lower()).split()
@@ -43,7 +53,7 @@ def norm(t): return re.sub(r"[^a-z ]", "", t.lower()).split()
 def main():
     a = sys.argv[1:]
     as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    floor = float(a[a.index("--floor") + 1]) if "--floor" in a else 0.45
+    floor = float(a[a.index("--floor") + 1]) if "--floor" in a[:-1] else 0.45
     a = [x for x in a if not x.startswith("--") and not re.match(r"^[\d.]+$", x)]
     if not a or not os.path.exists(a[0]): print(__doc__); sys.exit(1)
     cues = load(a[0])
@@ -80,7 +90,7 @@ def main():
     for c in cuts:
         print(f"    {c['kind']:<7} {c['start']:8.2f} -> {c['end']:8.2f}   {c['end']-c['start']:5.2f}s   {c['why']}")
     print(f"\n  {len(cuts)} cuts, {removed:.2f}s removed, {dur - removed:.2f}s out "
-          f"({removed / dur * 100:.1f}% shorter)\n")
+          f"({removed / dur * 100 if dur else 0:.1f}% shorter)\n")
 
 if __name__ == "__main__":
     main()

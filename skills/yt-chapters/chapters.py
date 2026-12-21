@@ -32,7 +32,7 @@ def mmss(t):
 def main():
     a = sys.argv[1:]
     as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    target = int(a[a.index("--target") + 1]) if "--target" in a else 7
+    target = int(a[a.index("--target") + 1]) if "--target" in a[:-1] else 7
     a = [x for x in a if not x.startswith("--") and not x.isdigit()]
     if not a or not os.path.exists(a[0]): print(__doc__); sys.exit(1)
     cues = load(a[0])

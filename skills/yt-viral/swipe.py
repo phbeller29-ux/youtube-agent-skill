@@ -19,7 +19,14 @@ about the words on screen, not a claim about why the video worked.
 import json, os, re, statistics, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FORMULAS = json.load(open(os.path.join(HERE, "..", "yt-script", "hooks.json")))["hooks"]
+FORMULAS = json.load(open(os.path.join(HERE, "..", "yt-script", "hooks.json"), encoding="utf-8"))["hooks"]
+
+def views_of(v):
+    """412000, "412,000" and "412.000" all count; anything else counts as 0 rather than crashing."""
+    n = v.get("views", 0) or 0
+    if isinstance(n, str): n = re.sub(r"[\s,._']", "", n)
+    try: return float(n)
+    except (TypeError, ValueError): return 0.0
 
 def classify(title):
     scored = []
@@ -32,23 +39,23 @@ def classify(title):
 def main():
     a = sys.argv[1:]
     as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    lo = float(a[a.index("--min") + 1]) if "--min" in a else 1.5
+    lo = float(a[a.index("--min") + 1]) if "--min" in a[:-1] else 1.5
     files = [x for x in a if not x.startswith("--") and not re.match(r"^[\d.]+$", x)]
     if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
-    rows = json.load(open(files[0]))
+    rows = json.load(open(files[0], encoding="utf-8"))
     if isinstance(rows, dict): rows = rows.get("videos", [])
     by = {}
     for r in rows: by.setdefault(r.get("channel", "?"), []).append(r)
     out, thin = [], []
     for ch, vids in by.items():
-        views = [float(v.get("views", 0) or 0) for v in vids]
+        views = [views_of(v) for v in vids]
         med = statistics.median(views) if views else 0
         if len(vids) < 4:
             thin.append((ch, len(vids)))
             continue
         for v in vids:
-            m = (float(v.get("views", 0) or 0) / med) if med else 0
-            out.append({"channel": ch, "title": v.get("title", ""), "views": int(v.get("views", 0) or 0),
+            m = (views_of(v) / med) if med else 0
+            out.append({"channel": ch, "title": v.get("title", ""), "views": int(views_of(v)),
                         "median": int(med), "multiple": round(m, 2),
                         "formula": classify(v.get("title", "")), "url": v.get("url", "")})
     out = [r for r in out if r["multiple"] >= lo]
