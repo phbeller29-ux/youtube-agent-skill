@@ -21,6 +21,13 @@ import json, os, re, statistics, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMULAS = json.load(open(os.path.join(HERE, "..", "yt-script", "hooks.json"), encoding="utf-8"))["hooks"]
 
+def views_of(v):
+    """412000, "412,000" and "412.000" all count; anything else counts as 0 rather than crashing."""
+    n = v.get("views", 0) or 0
+    if isinstance(n, str): n = re.sub(r"[\s,._']", "", n)
+    try: return float(n)
+    except (TypeError, ValueError): return 0.0
+
 def classify(title):
     scored = []
     for f in FORMULAS:
@@ -41,14 +48,14 @@ def main():
     for r in rows: by.setdefault(r.get("channel", "?"), []).append(r)
     out, thin = [], []
     for ch, vids in by.items():
-        views = [float(v.get("views", 0) or 0) for v in vids]
+        views = [views_of(v) for v in vids]
         med = statistics.median(views) if views else 0
         if len(vids) < 4:
             thin.append((ch, len(vids)))
             continue
         for v in vids:
-            m = (float(v.get("views", 0) or 0) / med) if med else 0
-            out.append({"channel": ch, "title": v.get("title", ""), "views": int(v.get("views", 0) or 0),
+            m = (views_of(v) / med) if med else 0
+            out.append({"channel": ch, "title": v.get("title", ""), "views": int(views_of(v)),
                         "median": int(med), "multiple": round(m, 2),
                         "formula": classify(v.get("title", "")), "url": v.get("url", "")})
     out = [r for r in out if r["multiple"] >= lo]

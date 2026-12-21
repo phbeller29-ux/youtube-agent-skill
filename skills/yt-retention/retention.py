@@ -19,14 +19,28 @@ report you can act on without scrubbing the video yourself.
 """
 import csv, json, os, re, sys
 
+def num(c):
+    """'45.3', '45,3' (German export), '1,234.5' and '1.234,5' all read as the number they mean."""
+    c = c.strip().replace("%", "").replace(" ", "")
+    if "," in c and "." in c:
+        dec = "," if c.rfind(",") > c.rfind(".") else "."
+        c = c.replace("." if dec == "," else ",", "").replace(",", ".")
+    elif re.fullmatch(r"-?\d+,\d{1,2}", c) or re.fullmatch(r"-?0,\d+", c):
+        c = c.replace(",", ".")  # a single comma with 1-2 digits after it is a decimal comma
+    else:
+        c = c.replace(",", "")  # thousands separator
+    return float(c)
+
 def load_csv(path):
     rows = []
     with open(path, newline="", encoding="utf-8-sig", errors="replace") as fh:
-        for r in csv.reader(fh):
+        head = fh.read(4096); fh.seek(0)
+        # German-locale exports use ';' so the decimal comma survives; some tools write tabs.
+        delim = ";" if ";" in head else "\t" if "\t" in head else ","
+        for r in csv.reader(fh, delimiter=delim):
             nums = []
             for c in r:
-                c = c.strip().replace("%", "").replace(",", "")
-                try: nums.append(float(c))
+                try: nums.append(num(c))
                 except ValueError: nums.append(None)
             vals = [n for n in nums if n is not None]
             if len(vals) >= 2: rows.append((vals[0], vals[1]))
@@ -41,6 +55,9 @@ def main():
     if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
     rows = load_csv(files[0])
     if len(rows) < 8: print("could not read at least 8 data points from that csv"); sys.exit(1)
+    # A 0-1 fraction on either axis is the same data as 0-100 percent; scale it so the cutoffs hold.
+    if max(r[0] for r in rows) <= 1.0: rows = [(x * 100, y) for x, y in rows]
+    if max(r[1] for r in rows) <= 1.5: rows = [(x, y * 100) for x, y in rows]
     xs = [r[0] for r in rows]; ys = [r[1] for r in rows]
     pct_axis = max(xs) <= 100.5
     dur = None

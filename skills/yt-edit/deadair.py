@@ -40,6 +40,12 @@ def load(path):
             cues.append(cur)
         elif cur is not None and not line.strip().isdigit():
             cur[2].append(line.strip())
+    if path.lower().endswith(".vtt"):
+        # YouTube auto-captions roll: each cue repeats the previous cue's last line before adding a new one.
+        prev = []
+        for c in cues:
+            lines, c[2] = c[2], [l for l in c[2] if l not in prev[-1:]]
+            prev = lines
     return [(a, b, " ".join(t)) for a, b, t in cues if t]
 
 def norm(t): return re.sub(r"[^a-z ]", "", t.lower()).split()

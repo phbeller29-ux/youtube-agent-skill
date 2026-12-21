@@ -46,5 +46,34 @@ class Tools(unittest.TestCase):
         r = run("yt-retention/retention.py", p, "--transcript", os.path.join(self.tmp, "nope.srt"))
         self.assertEqual(r.returncode, 1)
 
+    def test_retention_number_formats_and_fraction(self):
+        sys.path.insert(0, os.path.join(SKILLS, "yt-retention"))
+        from retention import num
+        self.assertEqual([num(x) for x in ["45.3", "45,3", "1,234", "1.234,5", "1,234.5", "0,25"]],
+                         [45.3, 45.3, 1234, 1234.5, 1234.5, 0.25])
+        frac = self.write("f.csv", "".join(f"{i / 10:.1f}\t{1 - i * 0.05:.2f}\n" for i in range(11)))
+        pct = self.write("p.csv", "".join(f"{i * 10}\t{100 - i * 5}\n" for i in range(11)))
+        a = json.loads(run("yt-retention/retention.py", frac, "--json").stdout)
+        b = json.loads(run("yt-retention/retention.py", pct, "--json").stdout)
+        self.assertEqual(a["hook_leak"], b["hook_leak"])
+        de = self.write("de.csv", "Position;Zuschauer\n" + "".join(f"{i * 10};{100 - i * 5},5\n" for i in range(11)))
+        self.assertEqual(json.loads(run("yt-retention/retention.py", de, "--json").stdout)["start"], 100.5)
+
+    def test_vtt_rolling_captions_deduped(self):
+        p = self.write("r.vtt", "WEBVTT\n\n00:00.000 --> 00:02.000\nfirst line\n\n"
+                                "00:02.000 --> 00:04.000\nfirst line\nsecond line\n")
+        self.assertEqual(load(p), [(0.0, 2.0, "first line"), (2.0, 4.0, "second line")])
+
+    def test_swipe_string_views(self):
+        vids = [{"channel": "A", "title": "t", "views": v} for v in ["1,000", "2.000", 3000, "40,000"]]
+        r = run("yt-viral/swipe.py", self.write("s.json", json.dumps(vids)), "--json")
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(json.loads(r.stdout)["outliers"][0]["views"], 40000)
+
+    def test_hookscore_dollar_amount(self):
+        sys.path.insert(0, os.path.join(SKILLS, "yt-script"))
+        from hookscore import CONCRETE
+        self.assertEqual(CONCRETE.search("save $1,200 a year").group(), "$1,200")
+
 if __name__ == "__main__":
     unittest.main()
