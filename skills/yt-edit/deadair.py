@@ -26,15 +26,19 @@ def load(path):
     raw = open(path, encoding="utf-8", errors="replace").read()
     if path.endswith(".json"):
         d = json.loads(raw)
-        segs = d.get("segments", d if isinstance(d, list) else [])
+        segs = d if isinstance(d, list) else d.get("segments", [])
         return [(float(s["start"]), float(s["end"]), (s.get("text") or "").strip()) for s in segs]
     cues, cur = [], None
     for line in raw.splitlines():
+        line = re.sub(r"<[^>]*>", "", line)  # VTT inline tags (<c>, <00:00:01.000>) from YouTube auto-captions
+        if not line.strip():
+            cur = None  # a blank line ends the cue, so a VTT cue id or NOTE after it is not caption text
+            continue
         m = re.match(r"\s*(\d[\d:.,]+)\s*-->\s*(\d[\d:.,]+)", line)
         if m:
             cur = [parse_ts(m.group(1)), parse_ts(m.group(2)), []]
             cues.append(cur)
-        elif cur is not None and line.strip() and not line.strip().isdigit():
+        elif cur is not None and not line.strip().isdigit():
             cur[2].append(line.strip())
     return [(a, b, " ".join(t)) for a, b, t in cues if t]
 
@@ -80,7 +84,7 @@ def main():
     for c in cuts:
         print(f"    {c['kind']:<7} {c['start']:8.2f} -> {c['end']:8.2f}   {c['end']-c['start']:5.2f}s   {c['why']}")
     print(f"\n  {len(cuts)} cuts, {removed:.2f}s removed, {dur - removed:.2f}s out "
-          f"({removed / dur * 100:.1f}% shorter)\n")
+          f"({removed / dur * 100 if dur else 0:.1f}% shorter)\n")
 
 if __name__ == "__main__":
     main()

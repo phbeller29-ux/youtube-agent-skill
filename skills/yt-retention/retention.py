@@ -36,14 +36,15 @@ def main():
     a = sys.argv[1:]
     as_json = "--json" in a; a = [x for x in a if x != "--json"]
     tr = a[a.index("--transcript") + 1] if "--transcript" in a[:-1] else None
-    files = [x for x in a if not x.startswith("--") and x != tr]
+    dur_arg = a[a.index("--duration") + 1] if "--duration" in a[:-1] else None
+    files = [x for x in a if not x.startswith("--") and x not in (tr, dur_arg)]
     if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
     rows = load_csv(files[0])
     if len(rows) < 8: print("could not read at least 8 data points from that csv"); sys.exit(1)
     xs = [r[0] for r in rows]; ys = [r[1] for r in rows]
     pct_axis = max(xs) <= 100.5
     dur = None
-    if "--duration" in a[:-1]: dur = float(a[a.index("--duration") + 1])
+    if dur_arg: dur = float(dur_arg)
     def at(x): return (x / 100.0 * dur) if (pct_axis and dur) else x
     start = ys[0] or 100.0
     # HOOK: the first 30 seconds, or the first 10% when the axis is a percentage and we have no duration
@@ -62,7 +63,8 @@ def main():
     mid = [d for d, x0, _, _ in [(r[0], r[1], r[2], r[3]) for r in drops] if x0 > cutoff]
     slide = sum(mid) / len(mid) if mid else 0
     said = {}
-    if tr and os.path.exists(tr):
+    if tr and not os.path.exists(tr): print(f"transcript not found: {tr}"); sys.exit(1)
+    if tr:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "yt-edit"))
         from deadair import load as load_cues
         cues = load_cues(tr)

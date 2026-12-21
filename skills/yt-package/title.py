@@ -68,10 +68,10 @@ def main():
     thumb = a[a.index("--thumb") + 1] if "--thumb" in a[:-1] else None
     if "--title" in a[:-1]:
         rows = [check(a[a.index("--title") + 1], thumb)]
-    elif a and os.path.exists(a[0]):
-        rows = [check(l, thumb) for l in open(a[0]).read().splitlines() if l.strip()]
     else:
-        print(__doc__); sys.exit(1)
+        files = [x for x in a if not x.startswith("--") and x != thumb]
+        if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
+        rows = [check(l, thumb) for l in open(files[0], encoding="utf-8").read().splitlines() if l.strip()]
     rows.sort(key=lambda r: -r["score"])
     if as_json: print(json.dumps(rows, indent=1)); return
     for r in rows: show(r)
