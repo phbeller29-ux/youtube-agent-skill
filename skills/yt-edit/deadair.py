@@ -43,7 +43,7 @@ def norm(t): return re.sub(r"[^a-z ]", "", t.lower()).split()
 def main():
     a = sys.argv[1:]
     as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    floor = float(a[a.index("--floor") + 1]) if "--floor" in a else 0.45
+    floor = float(a[a.index("--floor") + 1]) if "--floor" in a[:-1] else 0.45
     a = [x for x in a if not x.startswith("--") and not re.match(r"^[\d.]+$", x)]
     if not a or not os.path.exists(a[0]): print(__doc__); sys.exit(1)
     cues = load(a[0])

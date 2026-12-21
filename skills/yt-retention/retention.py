@@ -35,7 +35,7 @@ def load_csv(path):
 def main():
     a = sys.argv[1:]
     as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    tr = a[a.index("--transcript") + 1] if "--transcript" in a else None
+    tr = a[a.index("--transcript") + 1] if "--transcript" in a[:-1] else None
     files = [x for x in a if not x.startswith("--") and x != tr]
     if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
     rows = load_csv(files[0])
@@ -43,7 +43,7 @@ def main():
     xs = [r[0] for r in rows]; ys = [r[1] for r in rows]
     pct_axis = max(xs) <= 100.5
     dur = None
-    if "--duration" in a: dur = float(a[a.index("--duration") + 1])
+    if "--duration" in a[:-1]: dur = float(a[a.index("--duration") + 1])
     def at(x): return (x / 100.0 * dur) if (pct_axis and dur) else x
     start = ys[0] or 100.0
     # HOOK: the first 30 seconds, or the first 10% when the axis is a percentage and we have no duration

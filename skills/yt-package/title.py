@@ -65,8 +65,8 @@ def show(r):
 def main():
     a = sys.argv[1:]
     as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    thumb = a[a.index("--thumb") + 1] if "--thumb" in a else None
-    if "--title" in a:
+    thumb = a[a.index("--thumb") + 1] if "--thumb" in a[:-1] else None
+    if "--title" in a[:-1]:
         rows = [check(a[a.index("--title") + 1], thumb)]
     elif a and os.path.exists(a[0]):
         rows = [check(l, thumb) for l in open(a[0]).read().splitlines() if l.strip()]

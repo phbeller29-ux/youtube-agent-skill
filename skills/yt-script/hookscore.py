@@ -106,7 +106,7 @@ def main():
     a = sys.argv[1:]
     as_json = "--json" in a
     a = [x for x in a if x != "--json"]
-    if "--hook" in a:
+    if "--hook" in a[:-1]:
         lines = [a[a.index("--hook") + 1]]
     elif a and os.path.exists(a[0]):
         lines = [l for l in open(a[0]).read().splitlines() if l.strip()]
